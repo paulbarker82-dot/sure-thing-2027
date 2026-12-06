@@ -7,8 +7,20 @@
   "Planner",
   "Barks"
  ],
+ "bets": [
+  {
+   "id": "bmxbe3sec",
+   "member": "Jon",
+   "round": 1,
+   "desc": "Bont 25+",
+   "odds": 1.31,
+   "stake": 10,
+   "type": "Single",
+   "result": "pending",
+   "ts": 1796534246535
+  }
+ ],
  "archive": [
   2026
- ],
- "bets": []
+ ]
 }
