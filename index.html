@@ -49,7 +49,7 @@ nav button{flex:1;padding:9px 0 8px;background:none;border:0;color:var(--mut);fo
 <script>
 const REPO='paulbarker82-dot/sure-thing-2026',FILE='data.json',$=s=>document.querySelector(s),LS=localStorage;
 const COL=['#f5c542','#e5484d','#3ecfb2','#5aa9ff','#b28dff'];
-let D={season:2027,members:['Jon','Demam','Ahern','Planner','Barks'],bets:[]},admin=!!LS.st_tok,view='board',rd=null,pb='';
+let D={season:2027,members:['Jon','Demam','Ahern','Planner','Barks'],bets:[]},admin=!!LS.st_tok,view='board',rd=null,pb='',LIVE=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const money=n=>(n<0?'-':'')+'$'+Math.abs(n).toFixed(Math.abs(n)%1?2:0);
 const rlabel=r=>r>24?'Finals':'R'+r,settled=b=>b.result==='won'||b.result==='lost';
@@ -86,7 +86,8 @@ function chart(){
 function vBoard(){
  const R=curRound(),cur=board(),prev=R>1?board(R-1):null;
  const pend=D.bets.filter(b=>b.result==='pending'),exp=pend.reduce((a,b)=>a+b.stake,0),tot=cur.reduce((a,s)=>a+s.p,0);
- let h='<div class="strip"><div><b class="'+(tot<0?'neg':'pos')+'">'+money(tot)+'</b><span>Club profit</span></div><div><b>'+pend.length+'</b><span>Live bets</span></div><div><b>'+money(exp)+'</b><span>At risk</span></div></div>';
+ const L=LIVE||D,ys=[L.season,...(L.archive||[])];
+ let h=(ys.length>1?'<div class="chips">'+ys.map(y=>'<button class="chip '+(y===D.season?'on':'')+'" data-a="season" data-v="'+y+'">'+y+'</button>').join('')+'</div>':'')+'<div class="strip"><div><b class="'+(tot<0?'neg':'pos')+'">'+money(tot)+'</b><span>Club profit</span></div><div><b>'+pend.length+'</b><span>Live bets</span></div><div><b>'+money(exp)+'</b><span>At risk</span></div></div>';
  h+=cur.map((s,i)=>{
   const mv=prev?prev.findIndex(x=>x.m===s.m)-i:0;
   const arrow=mv>0?'▲ '+mv:mv<0?'▼ '+(-mv):'–';
@@ -96,10 +97,10 @@ function vBoard(){
 }
 
 const bet=(b,ro)=>{
- const c=b.result,ctl=admin&&!ro?'<div class="set"><button data-a="set" data-v="'+b.id+'|won">W</button><button data-a="set" data-v="'+b.id+'|lost">L</button><button data-a="set" data-v="'+b.id+'|void">V</button><button data-a="set" data-v="'+b.id+'|pending">↺</button><button data-a="del" data-v="'+b.id+'">🗑</button></div>'
+ const c=b.result,ctl=admin&&!ro&&!LIVE?'<div class="set"><button data-a="set" data-v="'+b.id+'|won">W</button><button data-a="set" data-v="'+b.id+'|lost">L</button><button data-a="set" data-v="'+b.id+'|void">V</button><button data-a="set" data-v="'+b.id+'|pending">↺</button><button data-a="del" data-v="'+b.id+'">🗑</button></div>'
   :'<span class="pill '+c+'">'+(c==='pending'?'LIVE':c.toUpperCase())+'</span>';
  const res=c==='pending'?'to win '+money(b.stake*(b.odds-1)):c==='void'?'refunded':money(pl(b));
- return '<div class="bet '+c+'"><div class="bt"><b>'+esc(b.member)+'</b> <span class="tag">'+esc(b.type||'Single')+'</span><div>'+esc(b.desc)+'</div><small>$'+b.stake+' at '+(+b.odds).toFixed(2)+', '+res+'</small></div>'+ctl+'</div>';
+ return '<div class="bet '+c+'"><div class="bt"><b>'+esc(b.member)+'</b> '+(b.type?'<span class="tag">'+esc(b.type)+'</span>':'')+'<div>'+esc(b.desc)+'</div><small>$'+b.stake+' at '+(+b.odds).toFixed(2)+', '+res+'</small></div>'+ctl+'</div>';
 };
 
 function vBets(){
@@ -107,7 +108,7 @@ function vBets(){
  const chips=Array.from({length:25},(_,i)=>i+1).map(n=>'<button class="chip '+(n===r?'on':'')+' '+(D.bets.some(b=>b.round===n)?'has':'')+'" data-a="rd" data-v="'+n+'">'+(n>24?'Fin':n)+'</button>').join('');
  const bs=D.bets.filter(b=>b.round===r).sort((a,b)=>a.ts-b.ts),rp=bs.reduce((a,b)=>a+pl(b),0);
  return '<div class="chips" id="chips">'+chips+'</div><div class="card" style="display:flex;align-items:center"><div style="flex:1"><h2 style="margin:0">'+rlabel(r)+'</h2><span class="mut">'+bs.length+' bets, '+bs.filter(b=>b.result==='pending').length+' live</span></div><b class="'+(rp<0?'neg':'pos')+'" style="font:800 22px Georgia,serif">'+money(rp)+'</b></div>'
-  +(bs.length?bs.map(b=>bet(b)).join(''):'<p class="mut" style="padding:8px 4px 14px">No bets for this round yet.'+(admin?'':' Unlock Admin to add one.')+'</p>')
+  +(bs.length?bs.map(b=>bet(b)).join(''):'<p class="mut" style="padding:8px 4px 14px">No bets for this round yet.'+(admin&&!LIVE?' Add one from the Admin tab.':'')+'</p>')
   +(bs.length?'<button class="btn alt" data-a="share">Share round recap</button>':'');
 }
 
@@ -139,14 +140,16 @@ function vAdmin(){
 }
 
 function render(){
- $('#sub').textContent='Season '+D.season+', AFL punters club';
+ $('#sub').textContent='Season '+D.season+(LIVE?' archive':', AFL punters club');
  $('main').innerHTML=({board:vBoard,bets:vBets,awards:vAwards,admin:vAdmin})[view]();
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
  const on=document.querySelector('.chip.on');if(on&&view==='bets')on.scrollIntoView({inline:'center',block:'nearest'});
 }
 
 const A={
- go:v=>{view=v;render();scrollTo(0,0)},x:()=>{$('#sh').className=''},rd:v=>{rd=+v;render()},
+ go:v=>{if(LIVE&&v==='admin'){D=LIVE;LIVE=null}view=v;render();scrollTo(0,0)},x:()=>{$('#sh').className=''},rd:v=>{rd=+v;render()},
+ season:async v=>{v=+v;const L=LIVE||D;if(v===L.season){if(LIVE){D=LIVE;LIVE=null}rd=null;render();return}
+  try{const j=await get('season-'+v+'.json');LIVE=L;D=Object.assign({season:v,members:L.members,bets:[]},j);rd=null;render()}catch(e){toast('Could not load '+v,1)}},
  who:m=>{const s=stats(m),bs=D.bets.filter(b=>b.member===m).sort((a,b)=>b.round-a.round||b.ts-a.ts).slice(0,8);
   sheet('<h2>'+esc(m)+'</h2><div class="strip"><div><b class="'+(s.p<0?'neg':'pos')+'">'+money(s.p)+'</b><span>Profit</span></div><div><b>'+s.roi.toFixed(0)+'%</b><span>ROI</span></div><div><b>'+s.sr.toFixed(0)+'%</b><span>Strike rate</span></div></div><div class="strip"><div><b>'+(s.last?s.streak+s.last[0].toUpperCase():'-')+'</b><span>Current run</span></div><div><b>'+s.best+'</b><span>Best streak</span></div><div><b>'+s.n+'</b><span>Settled</span></div></div>'+(bs.length?'<h2>Latest bets</h2>'+bs.map(b=>bet(b,1)).join(''):''));},
  set:v=>{const[id,res]=v.split('|'),b=D.bets.find(x=>x.id===id);if(b){b.result=res;save();render()}},
@@ -164,14 +167,19 @@ const A={
 };
 document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&A[t.dataset.a])A[t.dataset.a](t.dataset.v)});
 
+async function get(f){
+ let r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+f+'?ref=main',{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
+ if(!r.ok)r=await fetch(f+'?t='+Date.now(),{cache:'no-store'});
+ if(!r.ok)throw 0;return r.json();
+}
 async function load(){
- try{let r=await fetch('https://api.github.com/repos/'+REPO+'/contents/'+FILE+'?ref=main',{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});
-  if(!r.ok)r=await fetch(FILE+'?t='+Date.now(),{cache:'no-store'});
-  if(!r.ok)throw 0;D=Object.assign(D,await r.json());LS.st_cache=JSON.stringify(D)}
+ if(LIVE)return;
+ try{D=Object.assign(D,await get(FILE));LS.st_cache=JSON.stringify(D)}
  catch(e){if(LS.st_cache)D=Object.assign(D,JSON.parse(LS.st_cache))}
  render();
 }
 async function save(){
+ if(LIVE)return;
  LS.st_cache=JSON.stringify(D);const t=LS.st_tok;
  if(!t)return toast('Saved on this device only. Add your GitHub token in Admin.',1);
  try{const u='https://api.github.com/repos/'+REPO+'/contents/'+FILE,h={Authorization:'Bearer '+t,Accept:'application/vnd.github+json'};
