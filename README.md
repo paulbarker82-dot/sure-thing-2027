@@ -1,2 +1,2 @@
-# sure-thing-2026
-Sure Thing 2026
+# sure-thing-2027
+Sure Thing 2027
